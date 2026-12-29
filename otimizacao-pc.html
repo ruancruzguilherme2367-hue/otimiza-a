@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Otimizador PC — Diagnóstico e otimização para computador</title>
+<style>
+  :root{
+    --bg:#0b0f14;
+    --panel:#131b24;
+    --line:#1f2a37;
+    --text:#e8ecf2;
+    --muted:#8b97a8;
+    --accent:#22d3ee;
+    --accent-hover:#4dd7ee;
+    --ok:#4ade80;
+    --warn:#fbbf24;
+    --bad:#f87171;
+    --radius:16px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{
+    height:100%;
+    background:var(--bg);
+    color:var(--text);
+    font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,"Helvetica Neue",Arial,sans-serif;
+    line-height:1.5;
+    -webkit-tap-highlight-color:transparent;
+  }
+  body{
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    padding:16px;
+    gap:16px;
+  }
+
+  /* ====== CARD ====== */
+  .card{
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    padding:20px 18px;
+    width:100%;
+    max-width:960px;
+    box-shadow:0 18px 40px rgba(0,0,0,0.45);
+  }
+  h1{font-size:24px;letter-spacing:-0.5px;margin-bottom:6px}
+  h1 .accent{color:var(--accent)}
+  p.sub{color:var(--muted);font-size:14px;margin-bottom:18px}
+  h3{font-size:15px;color:var(--accent);margin:22px 0 10px;text-transform:uppercase;letter-spacing:.6px;font-weight:700}
+  .grid{display:grid;gap:12px}
+  @media (min-width:560px){.grid2{grid-template-columns:repeat(2,1fr)}}
+  @media (min-width:900px){
+    .grid3{grid-template-columns:repeat(3,1fr)}
+    .grid4{grid-template-columns:repeat(4,1fr)}
+  }
+  .metric{
+    background:#0c1219;
+    border:1px solid var(--line);
+    border-radius:12px;
+    padding:16px 14px;
+    display:flex;
+    flex-direction:column;
+    gap:6px;
+  }
+  .metric .k{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px}
+  .metric .v{font-size:19px;font-weight:800;font-variant-numeric:tabular-nums}
+  .metric .small{font-size:11.5px;color:var(--muted)}
+  .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .badge{
+    display:inline-flex;align-items:center;gap:5px;
+    font-size:11.5px;padding:4px 10px;border-radius:999px;border:1px solid var(--line);background:#0c1219
+  }
+  .badge.ok{color:var(--ok);border-color:rgba(74,222,128,.35)}
+  .badge.warn{color:var(--warn);border-color:rgba(251,191,36,.35)}
+  .badge.bad{color:var(--bad);border-color:rgba(248,113,113,.35)}
+  .dot{width:7px;height:7px;border-radius:50%;background:currentColor;opacity:.9}
+  button{
+    background:var(--accent);color:#05171b;border:none;border-radius:10px;padding:11px 18px;
+    font-size:14.5px;font-weight:700;cursor:pointer;transition:transform .1s,filter .2s
+  }
+  button:hover{filter:brightness(1.15)}
+  button:active{transform:scale(.97)}
+  button.secondary{background:transparent;color:var(--text);border:1px solid var(--line)}
+  button:disabled{opacity:.55;cursor:not-allowed}
+  .btn-group{display:flex;gap:8px;flex-wrap:wrap}
+  .btn-toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  .progress{
+    width:100%;height:8px;background:#0c1219;border:1px solid var(--line);border-radius:7px;overflow:hidden;margin-top:8px
+  }
+  .progress > div{height:100%;background:linear-gradient(90deg,var(--accent),#1fb6c7);width:0%;transition:width .7s ease}
+  table{width:100%;border-collapse:collapse;font-size:13.5px;margin-top:10px}
+  th,td{border-bottom:1px solid var(--line);padding:9px 7px;text-align:left;color:var(--muted)}
+  th{color:var(--text);font-size:11px;text-transform:uppercase;letter-spacing:.4px}
+  tr:hover td{background:#0c1219;color:var(--text)}
+  .tag{font-size:10.5px;padding:2px 7px;border-radius:6px;border:1px solid var(--line);background:#0c1219}
+  ul.list{list-style:none;display:flex;flex-direction:column;gap:8px;margin-top:10px}
+  .item{display:flex;align-items:flex-start;gap:10px;padding:12px;border:1px solid var(--line);border-radius:10px;background:#0c1219}
+  .item input{margin-top:3px;accent-color:var(--accent);width:17px;height:17px;flex-shrink:0}
+  .item label{flex:1;font-size:14px;color:var(--text);cursor:pointer;line-height:1.4}
+  .item label code{color:var(--accent);font-size:12px}
+  .item .why{font-size:11.5px;color:var(--muted);margin-top:3px;display:block;line-height:1.4}
+  .score-wrap{display:flex;align-items:baseline;gap:7px}
+  .score{font-size:30px;font-weight:900;letter-spacing:-1px}
+  .score .unit{font-size:15px;font-weight:600;color:var(--muted);margin-left:3px}
+  .verdict{margin-top:10px;padding:14px;border-radius:10px;background:#0c1219;border:1px solid var(--line);display:none}
+  .hidden{display:none !important}
+  footer{color:var(--muted);font-size:11.5px;text-align:center;margin-top:6px}
+  .canvas-wrap{width:100%;height:130px;border:1px solid var(--line);border-radius:10px;background:#090e14;margin-top:10px;position:relative;overflow:hidden}
+  canvas{width:100%;height:100%;display:block}
+  .alert{
+    padding:11px 14px;border-radius:10px;border:1px solid var(--line);background:#0c1219;margin-top:14px;color:var(--muted);font-size:13px
+  }
+  .alert.warn{border-color:rgba(251,191,36,.35);color:var(--warn)}
+  .alert.bad{border-color:rgba(248,113,113,.35);color:var(--bad)}
+</style>
+</head>
+<body>
+
+<div class="card">
+  <h1><span class="accent">PC</span> Otimizador</h1>
+  <p class="sub">Diagnóstico de hardware, benchmark de desempenho e checklist de otimização para Windows. Funciona em PC e celular.</p>
+
+  <!-- Diagnóstico -->
+  <h3>1. Diagnóstico do dispositivo</h3>
+  <div class="grid grid4" id="diag-grid">
+    <div class="metric"><div class="k">Processador (núcleos)</div><div class="v" id="diag-cpu">—</div><div class="small" id="diag-cpu-desc">—</div></div>
+    <div class="metric"><div class="k">Memória RAM</div><div class="v" id="diag-ram">—</div><div class="small" id="diag-ram-desc">—</div></div>
+    <div class="metric"><div class="k">Tela / Resolução</div><div class="v" id="diag-screen">—</div><div class="small" id="diag-screen-desc">—</div></div>
+    <div class="metric"><div class="k">Navegador / SO</div><div class="v" id="diag-browser">—</div><div class="small" id="diag-browser-desc">—</div></div>
+  </div>
+  <div class="grid grid4" style="margin-top:10px">
+    <div class="metric"><div class="k">Bateria</div><div class="v" id="diag-bateria">—</div><div class="small" id="diag-bateria-desc">—</div></div>
+    <div class="metric"><div class="k">Conexão</div><div class="v" id="diag-conn">—</div><div class="small" id="diag-conn-desc">—</div></div>
+    <div class="metric"><div class="k">Arquitetura</div><div class="v" id="diag-arch">—</div><div class="small" id="diag-arch-desc">—</div></div>
+    <div class="metric"><div class="k">Touch</div><div class="v" id="diag-touch">—</div><div class="small" id="diag-touch-desc">—</div></div>
+  </div>
+  <div class="btn-group" style="margin-top:16px">
+    <button id="btn-diag" onclick="rodarDiagnostico()">Atualizar diagnóstico</button>
+    <button class="secondary" onclick="exportarRelatorio()">Exportar relatório (.txt)</button>
+  </div>
+
+  <!-- Benchmark -->
+  <h3>2. Benchmark de desempenho</h3>
+  <p class="sub">Teste de CPU com cálculos e medição de fluidez (FPS). Quanto maior a pontuação, melhor o desempenho.</p>
+  <div class="metric">
+    <div class="score-wrap"><div class="score" id="score-total">—</div><div class="unit">pts</div></div>
+    <div class="progress"><div id="bar-score"></div></div>
+    <div class="small" id="score-legenda">Execute o benchmark para ver a pontuação.</div>
+  </div>
+  <div class="grid grid2" style="margin-top:12px">
+    <div class="metric"><div class="k">CPU (operações/s)</div><div class="v" id="bench-cpu">—</div></div>
+    <div class="metric"><div class="k">Fluidez (FPS médio)</div><div class="v" id="bench-fps">—</div></div>
+  </div>
+  <div class="canvas-wrap"><canvas id="cvFps"></canvas></div>
+  <div class="verdict" id="verdict"></div>
+  <div class="btn-toolbar">
+    <button id="btn-bench" onclick="rodarBenchmark()">Rodar benchmark</button>
+    <button class="secondary" onclick="copiarResultado()">Copiar resultado</button>
+  </div>
+
+  <!-- Limpeza navegador -->
+  <h3>3. Limpeza de dados deste site</h3>
+  <p class="sub">Remove apenas o que este site salvou no seu navegador (cache, localStorage, IndexedDB). Não apaga dados de outros sites nem arquivos do sistema.</p>
+  <div class="btn-toolbar">
+    <button onclick="limparArmazenamento()">Limpar armazenamento deste site</button>
+    <button class="secondary" onclick="verArmazenamento()">Ver quanto ocupa</button>
+  </div>
+  <div id="armazenamento-info" class="metric hidden" style="margin-top:12px">
+    <div class="k">Armazenamento estimado deste site</div><div class="v" id="armazenamento-valor">—</div>
+  </div>
+
+  <!-- Checklist -->
+  <h3>4. Checklist de otimização do Windows (manual)</h3>
+  <p class="sub">Um site não pode alterar o Windows por você. Estes são os passos reais e seguros que você executa no próprio PC.</p>
+  <ul class="list">
+    <li class="item"><input type="checkbox" id="t1"><label for="t1">Desabilitar programas iniciais desnecessários</label><span class="why">Gerenciador de Tarefas → Inicializar → desative o que não precisa abrir com o Windows.</span></li>
+    <li class="item"><input type="checkbox" id="t2"><label for="t2">Executar Limpeza de Disco</label><span class="why">Busque "Limpeza de Disco" no Início, selecione a unidade C: e remova arquivos temporários.</span></li>
+    <li class="item"><input type="checkbox" id="t3"><label for="t3">Verificar saúde do disco (SSD/HDD)</label><span class="why">Prompt de Comando como administrador: <code>wmic diskdrive get status</code>. Resultado "OK" indica disco saudável.</span></li>
+    <li class="item"><input type="checkbox" id="t4"><label for="t4">Atualizar drivers de vídeo</label><span class="why">Baixe os drivers mais recentes no site da NVIDIA, AMD ou Intel. Melhora desempenho em jogos e programas.</span></li>
+    <li class="item"><input type="checkbox" id="t5"><label for="t5">Ajustar plano de energia para Alto desempenho</label><span class="why">Painel de Controle → Opções de Energia → Alto desempenho (evita redução de velocidade da CPU).</span></li>
+    <li class="item"><input type="checkbox" id="t6"><label for="t6">Desabilitar efeitos visuais pesados</label><span class="why">Sistema → Configurações avançadas do sistema → Desempenho → Ajustar para melhor desempenho.</span></li>
+    <li class="item"><input type="checkbox" id="t7"><label for="t7">Procurar por malware</label><span class="why">Segurança do Windows → Proteção contra vírus e ameaças → Verificação completa.</span></li>
+    <li class="item"><input type="checkbox" id="t8"><label for="t8">Manter o Windows atualizado</label><span class="why">Configurações → Windows Update → Verificar atualizações.</span></li>
+  </ul>
+  <div class="btn-toolbar">
+    <button onclick="resetarChecklist()">Limpar checklist</button>
+    <span class="badge" id="progresso">0/8 concluídos</span>
+  </div>
+
+  <div class="alert">
+    <strong>Aviso:</strong> diagnóstico e benchmark são estimativas do navegador, não medições diretas de hardware. Nada é enviado para servidores externos.
+  </div>
+
+  <footer>Otimizador PC — tudo roda localmente no seu navegador.</footer>
+</div>
+
+<script>
+/* ---------- Utilitários ---------- */
+function fmtBytes(bytes){
+  if (bytes == null || bytes === 0) return '0 B';
+  const sizes = ['B','KB','MB','GB','TB'];
+  const i = Math.floor(Math.log(bytes)/Math.log(1024));
+  return parseFloat((bytes / Math.pow(1024, i)).toFixed(2)) + ' ' + sizes[i];
+}
+
+function detectarNavegador(){
+  const ua = navigator.userAgent;
+  if (ua.includes('Edg/')) return 'Microsoft Edge';
+  if (ua.includes('OPR/') || ua.includes('Opera/')) return 'Opera';
+  if (ua.includes('Chrome/')) return 'Google Chrome';
+  if (ua.includes('Firefox/')) return 'Mozilla Firefox';
+  if (ua.includes('Safari/')) return 'Apple Safari';
+  return 'Desconhecido';
+}
+
+function detectarSO(){
+  const ua = navigator.userAgent;
+  if (/Windows/i.test(ua)) return 'Windows';
+  if (/Macintosh|Mac OS X/i.test(ua)) return 'macOS';
+  if (/Linux/i.test(ua)) return 'Linux';
+  if (/Android/i.test(ua)) return 'Android';
+  if (/iPhone|iPad|iPod/i.test(ua)) return 'iOS';
+  return 'Desconhecido';
+}
+
+function detectarArquitetura(){
+  if (navigator.userAgentData && navigator.userAgentData.platform) {
+    return navigator.userAgentData.platform;
+  }
+  const ua = navigator.userAgent;
+  if (/Win64|x64_64|x86_64|AMD64/i.test(ua)) return '64 bits';
+  if (/WOW64|Win32|x86/i.test(ua)) return '32 bits';
+  return '—';
+}
+
+/* ---------- Diagnóstico ---------- */
+function rodarDiagnostico(){
+  const btn = document.getElementById('btn-diag');
+  const original = btn.textContent;
+  btn.textContent = 'Aguardando...';
+  btn.disabled = true;
+
+  setTimeout(() => {
+    try {
+      const cores = navigator.hardwareConcurrency || '—';
+      document.getElementById('diag-cpu').textContent = cores;
+      document.getElementById('diag-cpu-desc').textContent = cores === '—' ? 'Não detectado' : 'Núcleos lógicos';
+
+      const ram = navigator.deviceMemory ? navigator.deviceMemory + ' GB' : '—';
+      document.getElementById('diag-ram').textContent = ram;
+      document.getElementById('diag-ram-desc').textContent = navigator.deviceMemory ? 'Estimativa do navegador' : 'Não detectado';
+
+      const w = window.screen.width;
+      const h = window.screen.height;
+      const dpr = window.devicePixelRatio || 1;
+      document.getElementById('diag-screen').textContent = w + ' × ' + h + ' px';
+      document.getElementById('diag-screen-desc').textContent = 'DPI ' + dpr + 'x';
+
+      const nav = detectarNavegador();
+      const so = detectarSO();
+      document.getElementById('diag-browser').textContent = nav;
+      document.getElementById('diag-browser-desc').textContent = so + ' · ' + (navigator.platform || '—');
+
+      if (navigator.getBattery) {
+        navigator.getBattery().then(b => {
+          document.getElementById('diag-bateria').textContent = Math.round(b.level * 100) + '%';
+          document.getElementById('diag-bateria-desc').textContent = b.charging ? 'Carregando' : 'Não carregando';
+        }).catch(() => {
+          document.getElementById('diag-bateria').textContent = '—';
+          document.getElementById('diag-bateria-desc').textContent = 'Não disponível';
+        });
+      } else {
+        document.getElementById('diag-bateria').textContent = '—';
+        document.getElementById('diag-bateria-desc').textContent = 'Não disponível';
+      }
+
+      if (navigator.connection) {
+        document.getElementById('diag-conn').textContent = navigator.connection.effectiveType || '—';
+        document.getElementById('diag-conn-desc').textContent = 'Download: ' + (navigator.connection.downlink || '—') + ' Mbps';
+      } else {
+        document.getElementById('diag-conn').textContent = '—';
+        document.getElementById('diag-conn-desc').textContent = 'Não detectado';
+      }
+
+      const arch = detectarArquitetura();
+      document.getElementById('diag-arch').textContent = arch;
+      document.getElementById('diag-arch-desc').textContent = arch === '—' ? 'Não detectado' : 'Detectado';
+
+      const touch = navigator.maxTouchPoints > 0 ? 'Sim (' + navigator.maxTouchPoints + ')' : 'Não';
+      document.getElementById('diag-touch').textContent = touch;
+      document.getElementById('diag-touch-desc').textContent = 'Pontos de toque';
+    } catch (e) {
+      console.error(e);
+    }
+    btn.textContent = original;
+    btn.disabled = false;
+  }, 200);
+}
+
+/* ---------- Benchmark ---------- */
+let benchRunning = false;
+let fpsFrames = 0;
+let fpsLast = performance.now();
+let fpsRaf;
+let benchPaused = false;
+
+function medirFPS(){
+  if (!benchRunning || benchPaused) {
+    if (benchRunning) fpsRaf = requestAnimationFrame(medirFPS);
+    return;
+  }
+  const now = performance.now();
+  fpsFrames++;
+  if (now - fpsLast >= 1000) {
+    document.getElementById('bench-fps').textContent = fpsFrames;
+    desenharGraficoFPS(fpsFrames);
+    fpsLast = now;
+    fpsFrames = 0;
+  }
+  fpsRaf = requestAnimationFrame(medirFPS);
+}
+
+function desenharGraficoFPS(valor){
+  const cv = document.getElementById('cvFps');
+  if (!cv) return;
+  const ctx = cv.getContext('2d');
+  const w = cv.clientWidth || 300;
+  const h = cv.clientHeight || 130;
+  cv.width = w;
+  cv.height = h;
+  ctx.fillStyle = '#090e14';
+  ctx.fillRect(0,0,w,h);
+  ctx.strokeStyle = '#1f2a37';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(0,0,w,h);
+  const porcent = Math.min(valor / 60, 1);
+  const barH = h * porcent;
+  ctx.fillStyle = porcent > 0.7 ? '#4ade80' : porcent > 0.4 ? '#fbbf24' : '#f87171';
+  ctx.fillRect(0, h - barH, w, barH);
+  ctx.fillStyle = '#8b97a8';
+  ctx.font = '12px system-ui';
+  ctx.fillText((valor || 0) + ' FPS', 10, 20);
+}
+
+function trabalhoCPU(){
+  return new Promise(resolve => {
+    let resultado = 0;
+    const iteracoes = 5000000;
+    const bloco = 500000;
+    let i = 0;
+    const t0 = performance.now();
+
+    function passo(){
+      const fim = Math.min(i + bloco, iteracoes);
+      for (; i < fim; i++) {
+        resultado += Math.sqrt(i) * Math.sin(i);
+        resultado = Math.abs(resultado) % 1000000;
+      }
+      if (i < iteracoes) {
+        setTimeout(passo, 0);
+      } else {
+        const t1 = performance.now();
+        resolve({tempo: t1 - t0, resultado});
+      }
+    }
+    passo();
+  });
+}
+
+async function rodarBenchmark(){
+  if (benchRunning) return;
+  benchRunning = true;
+  benchPaused = false;
+
+  const btn = document.getElementById('btn-bench');
+  btn.textContent = 'Testando…';
+  btn.disabled = true;
+
+  document.getElementById('score-total').textContent = '—';
+  document.getElementById('bar-score').style.width = '0%';
+  document.getElementById('verdict').style.display = 'none';
+  document.getElementById('verdict').innerHTML = '';
+  fpsFrames = 0;
+  fpsLast = performance.now();
+  medirFPS();
+
+  try {
+    const {tempo} = await trabalhoCPU();
+    benchPaused = true;
+    cancelAnimationFrame(fpsRaf);
+
+    const fpsMedido = parseInt(document.getElementById('bench-fps').textContent) || 0;
+    document.getElementById('bench-cpu').textContent = Math.round(5000000 / tempo * 1000) + ' ops/s';
+    document.getElementById('bench-fps').textContent = fpsMedido;
+
+    const pontosCpu = Math.min(100, Math.round(5000000 / tempo * 0.05));
+    const pontosFps = Math.min(100, Math.round(fpsMedido / 60 * 100));
+    const total = Math.round(pontosCpu * 0.7 + pontosFps * 0.3);
+
+    let atual = 0;
+    const passoAnim = Math.ceil(total / 40) || 1;
+    const anim = setInterval(() => {
+      atual += passoAnim;
+      if (atual >= total) { atual = total; clearInterval(anim); }
+      document.getElementById('score-total').textContent = atual;
+      document.getElementById('bar-score').style.width = atual + '%';
+    }, 20);
+
+    const veredicto = document.getElementById('verdict');
+    const legenda = document.getElementById('score-legenda');
+    if (total >= 80) {
+      veredicto.innerHTML = '<span class="badge ok"><span class="dot"></span>Ótimo desempenho</span> Seu dispositivo está respondendo bem.';
+      veredicto.style.borderColor = 'rgba(74,222,128,.35)';
+      legenda.textContent = 'Desempenho elevado para a maioria das tarefas.';
+    } else if (total >= 50) {
+      veredicto.innerHTML = '<span class="badge warn"><span class="dot"></span>Desempenho médio</span> Considere seguir o checklist de otimização abaixo.';
+      veredicto.style.borderColor = 'rgba(251,191,36,.35)';
+      legenda.textContent = 'Há margem de melhoria com ajustes do sistema.';
+    } else {
+      veredicto.innerHTML = '<span class="badge bad"><span class="dot"></span>Desempenho baixo</span> Recomenda-se manutenção do hardware e do sistema.';
+      veredicto.style.borderColor = 'rgba(248,113,113,.35)';
+      legenda.textContent = 'Priorize limpeza de disco, atualização de drivers e verificação de malware.';
+    }
+    veredicto.style.display = 'block';
+  } catch (e) {
+    console.error(e);
+    document.getElementById('score-total').textContent = 'Erro';
+  } finally {
+    benchRunning = false;
+    btn.textContent = 'Rodar benchmark novamente';
+    btn.disabled = false;
+  }
+}
+
+/* ---------- Armazenamento do site ---------- */
+async function verArmazenamento(){
+  const info = document.getElementById('armazenamento-info');
+  const valor = document.getElementById('armazenamento-valor');
+  info.classList.remove('hidden');
+  try {
+    if (navigator.storage && navigator.storage.estimate) {
+      const est = await navigator.storage.estimate();
+      valor.textContent = fmtBytes(est.usage || 0) + ' usado de ' + fmtBytes(est.quota || 0);
+    } else {
+      valor.textContent = 'Não disponível neste navegador';
+    }
+  } catch (e) {
+    valor.textContent = 'Erro ao ler';
+  }
+}
+
+async function limparArmazenamento(){
+  if (!confirm('Isso apagará os dados salvos deste site no seu navegador (cache, localStorage, IndexedDB). Deseja continuar?')) return;
+  try {
+    if ('caches' in window) {
+      const nomes = await caches.keys();
+      for (const nome of nomes) await caches.delete(nome);
+    }
+    localStorage.clear();
+    sessionStorage.clear();
+    if (indexedDB && indexedDB.databases) {
+      const bancos = await indexedDB.databases();
+      for (const b of bancos) {
+        if (b.name) indexedDB.deleteDatabase(b.name);
+      }
+    }
+    alert('Armazenamento deste site limpo com sucesso.');
+    verArmazenamento();
+  } catch (e) {
+    alert('Não foi possível limpar tudo. Parte dos dados pode ter sido removida.');
+    console.error(e);
+  }
+}
+
+/* ---------- Checklist ---------- */
+const ITENS = ['t1','t2','t3','t4','t5','t6','t7','t8'];
+
+function atualizarChecklist(){
+  const feitos = ITENS.filter(id => document.getElementById(id).checked).length;
+  const el = document.getElementById('progresso');
+  el.textContent = feitos + '/' + ITENS.length + ' concluídos';
+  el.className = feitos === ITENS.length ? 'badge ok' : 'badge';
+}
+
+ITENS.forEach(id => {
+  document.getElementById(id).addEventListener('change', atualizarChecklist);
+});
+
+function resetarChecklist(){
+  ITENS.forEach(id => { document.getElementById(id).checked = false; });
+  atualizarChecklist();
+}
+
+/* ---------- Exportar / Copiar ---------- */
+function coletarResultado(){
+  const linhas = [];
+  linhas.push('=== OTIMIZADOR PC — RELATÓRIO ===');
+  linhas.push('Data: ' + new Date().toLocaleString('pt-BR'));
+  linhas.push('');
+  linhas.push('--- Diagnóstico ---');
+  linhas.push('Processador (núcleos lógicos): ' + document.getElementById('diag-cpu').textContent);
+  linhas.push('Memória RAM: ' + document.getElementById('diag-ram').textContent);
+  linhas.push('Tela / Resolução: ' + document.getElementById('diag-screen').textContent);
+  linhas.push('Navegador: ' + document.getElementById('diag-browser').textContent);
+  linhas.push('Sistema: ' + document.getElementById('diag-browser-desc').textContent);
+  linhas.push('Bateria: ' + document.getElementById('diag-bateria').textContent);
+  linhas.push('Conexão: ' + document.getElementById('diag-conn').textContent);
+  linhas.push('Arquitetura: ' + document.getElementById('diag-arch').textContent);
+  linhas.push('Touch: ' + document.getElementById('diag-touch').textContent);
+  linhas.push('');
+  linhas.push('--- Benchmark ---');
+  linhas.push('Pontuação geral: ' + document.getElementById('score-total').textContent + ' pts');
+  linhas.push('CPU (operações/s): ' + document.getElementById('bench-cpu').textContent);
+  linhas.push('Fluidez (FPS): ' + document.getElementById('bench-fps').textContent);
+  linhas.push('');
+  linhas.push('--- Checklist Windows ---');
+  ITENS.forEach(id => {
+    const cb = document.getElementById(id);
+    const lbl = document.querySelector('label[for="' + id + '"]');
+    linhas.push((cb.checked ? '[X]' : '[ ]') + ' ' + (lbl ? lbl.textContent.trim() : id));
+  });
+  linhas.push('');
+  linhas.push('Otimizador PC — executado localmente no navegador.');
+  return linhas.join('\n');
+}
+
+function copiarResultado(){
+  const texto = coletarResultado();
+  navigator.clipboard.writeText(texto).then(() => {
+    alert('Resultado copiado para a área de transferência.');
+  }, () => {
+    const area = document.createElement('textarea');
+    area.value = texto;
+    area.style.position = 'fixed';
+    area.style.opacity = '0';
+    document.body.appendChild(area);
+    area.select();
+    document.execCommand('copy');
+    document.body.removeChild(area);
+    alert('Resultado copiado para a área de transferência.');
+  });
+}
+
+function exportarRelatorio(){
+  const texto = coletarResultado();
+  const blob = new Blob([texto], {type: 'text/plain;charset=utf-8'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'otimizador-pc-relatorio.txt';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+/* ---------- Inicializa ---------- */
+rodarDiagnostico();
+</script>
+</body>
+</html>
